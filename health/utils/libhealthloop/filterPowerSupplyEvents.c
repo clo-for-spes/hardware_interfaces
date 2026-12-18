@@ -44,11 +44,13 @@ DEFINE_BPF_PROG("skfilter/power_supply", AID_ROOT, AID_SYSTEM, skfilter_power_su
     // The upper bound of this loop has been chosen not to exceed the maximum
     // number of instructions in a BPF program (BPF loops are unrolled).
     #define LENGTH_PREFIX 16 // length of "ACTION=\0DEVPATH="
+    // Each scan writes only 11 bytes; keep the remaining zero padding across
+    // iterations. The longer read below always exits, so it cannot leak into
+    // another scan. Initializing once also keeps the unrolled code below the
+    // legacy kernel's 4096-instruction limit.
+    uint64_t buf[2] = {};
+    #pragma unroll
     for (uint64_t i = sizeof(struct nlmsghdr) + LENGTH_PREFIX; i < 256; ++i) {
-
-        // 16 bytes is big enough to cover both
-        uint64_t buf[2] = {};
-
         if (bpf_skb_load_bytes(skb, i, &buf, LENGTH_0SUBSYSTEM_EQUAL))
             break;  // too far -> SUBSYSTEM= not found
 
